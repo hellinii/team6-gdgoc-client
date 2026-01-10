@@ -31,8 +31,13 @@ export async function http<T>(
     credentials: opts?.credentials ?? "include"
   });
 
+  // ⚠️ 중요: /api/v1/auth/token API 호출 시 401 에러는 토큰 교환 실패를 의미하므로
+  // 이미 저장된 토큰을 삭제하지 않음 (토큰 교환 중에 발생하는 에러일 수 있음)
   if (res.status === 401) {
-    clearAuth();
+    // 토큰 교환 API가 아닌 경우에만 인증 상태 클리어
+    if (!path.includes("/auth/token")) {
+      clearAuth();
+    }
     throw new Error("Unauthorized");
   }
 

@@ -8,6 +8,22 @@ export async function exchangeToken(): Promise<TokenResponse> {
   });
 }
 
+/**
+ * 로그아웃 API 호출
+ * 백엔드에서 세션 및 쿠키를 정리하기 위해 호출
+ */
+export async function logout(): Promise<void> {
+  try {
+    await http("/api/v1/auth/logout", {
+      method: "POST",
+      credentials: "include"
+    });
+  } catch (err) {
+    // 로그아웃 API 실패해도 클라이언트에서는 로그아웃 처리
+    console.error("Logout API error:", err);
+  }
+}
+
 // 사용자 정보 타입 (백엔드 응답에 맞게 수정 필요)
 export type UserInfo = {
   id: number;
@@ -16,6 +32,11 @@ export type UserInfo = {
   studentId?: string;
   major?: string;
   generation?: number;
+  bio?: string;
+  profileImageUrl?: string;
+  role?: string;
+  techStacks?: string[];
+  snsLinks?: string[];
   // onboarding 완료 여부를 나타내는 필드가 있을 수 있음
   [key: string]: unknown;
 };
@@ -30,7 +51,7 @@ export async function getCurrentUser(token: string | null): Promise<UserInfo | n
   }
 
   try {
-    const userInfo = await http<UserInfo>("/api/v1/members/me", {
+    const userInfo = await http<UserInfo>("/api/v1/users/me", {
       method: "GET",
       token,
       credentials: "include"

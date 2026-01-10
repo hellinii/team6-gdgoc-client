@@ -9,6 +9,7 @@ import { ProjectsPage } from "@/pages/ProjectsPage";
 import { AdminPage } from "@/pages/AdminPage";
 import { AuthCallbackPage } from "@/pages/AuthCallbackPage";
 import { WelcomePage } from "@/pages/WelcomePage";
+import { MyPage } from "@/pages/MyPage";
 import { RequireAuth, RequireRole } from "./guards";
 
 export const router = createBrowserRouter([
@@ -29,7 +30,8 @@ export const router = createBrowserRouter([
           { path: "/home-authenticated", element: <HomePage /> }, // 인증 후 리다이렉트용 (선택사항)
           { path: "/members", element: <MembersPage /> },
           { path: "/members/:memberId", element: <MemberDetailPage /> },
-          { path: "/projects", element: <ProjectsPage /> }
+          { path: "/projects", element: <ProjectsPage /> },
+          { path: "/mypage", element: <MyPage /> }
         ]
       },
       {

@@ -54,20 +54,31 @@ export function AuthCallbackPage() {
     // localStorage에서 직접 읽어서 이미 인증된 경우 처리
     const authState = readAuthFromStorage();
     const currentPath = window.location.pathname;
+    const hasTempToken = document.cookie.includes("tempToken");
     
     console.log("=== AuthCallbackPage 초기 상태 확인 ===");
     console.log("Current path:", currentPath);
     console.log("Is authenticated:", authState.isAuthenticated);
+    console.log("Has tempToken cookie:", hasTempToken);
     console.log("=====================================");
     
-    // 이미 인증된 상태이고 토큰이 있으면 (이미 가입 완료된 사용자)
-    if (authState.isAuthenticated && authState.accessToken && !hasProcessed.current) {
+    // ⚠️ 중요: tempToken 쿠키가 있으면 백엔드에서 구글 로그인 후 리다이렉트한 것이므로
+    // 토큰 교환이 필요함. localStorage에 토큰이 있어도 tempToken이 있으면 토큰 교환 진행
+    // (로그아웃 후 다시 로그인한 경우를 처리하기 위함)
+    
+    // 이미 인증된 상태이고 토큰이 있고, tempToken 쿠키가 없으면 (이미 가입 완료된 사용자, 재방문)
+    if (authState.isAuthenticated && authState.accessToken && !hasTempToken && !hasProcessed.current) {
       hasProcessed.current = true;
       setIsLoading(false);
       // 이미 가입 완료된 사용자는 홈으로 리다이렉트
-      console.log("✅ 이미 인증된 사용자 -> /home-authenticated로 리다이렉트");
+      console.log("✅ 이미 인증된 사용자 (tempToken 없음) -> /home-authenticated로 리다이렉트");
       navigate("/home-authenticated", { replace: true });
       return;
+    }
+    
+    // tempToken 쿠키가 있으면 토큰 교환이 필요함 (로그아웃 후 다시 로그인한 경우 포함)
+    if (hasTempToken) {
+      console.log("✅ tempToken 쿠키 발견 -> 토큰 교환 진행");
     }
 
     // 즉시 로그 출력 (컴포넌트가 렌더링되었는지 확인)

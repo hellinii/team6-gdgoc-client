@@ -2,25 +2,10 @@ import { useRef, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { css } from "@emotion/react";
 import { http } from "@/shared/api/http";
-
-// localStorage에서 직접 읽기
-function getAccessToken(): string | null {
-  try {
-    const data = JSON.parse(localStorage.getItem("club.auth") || "null");
-    return data?.accessToken || null;
-  } catch {
-    return null;
-  }
-}
-
-function getRole(): string | null {
-  try {
-    const data = JSON.parse(localStorage.getItem("club.auth") || "null");
-    return data?.role || null;
-  } catch {
-    return null;
-  }
-}
+import { useAuth } from "@/app/auth/auth.store";
+import { exchangeToken } from "@/app/auth/auth.api";
+import { setAuth } from "@/app/auth/auth.store";
+import type { Role } from "@/app/auth/auth.types";
 
 // Figma에서 가져온 이미지 URL (최신 버전)
 const imgBackgroundImage121 = "https://www.figma.com/api/mcp/asset/ad5a78bb-ac5f-4f26-9631-aefdf9b21c03";
@@ -843,7 +828,7 @@ const footerLogoTextStyle = css`
     margin: 0;
     font-weight: 400;
     
-    &:first-child {
+    &:first-of-type {
       text-align: right;
     }
   }
@@ -964,6 +949,7 @@ interface SessionsResponse {
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { accessToken, isAuthenticated } = useAuth();
   const introSectionRef = useRef<HTMLDivElement>(null);
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -981,21 +967,39 @@ export function HomePage() {
     Design: "#D3D3D3" // 연한 회색
   };
   
-  // 인증 상태 확인 - 백엔드 리다이렉트 경로 기준으로 통일
+  // JWT 디코딩 함수
+  const decodeJWT = (token: string): { role?: Role; [key: string]: unknown } | null => {
+    try {
+      const base64Url = token.split(".")[1];
+      if (!base64Url) return null;
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split("")
+          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      return JSON.parse(jsonPayload);
+    } catch {
+      return null;
+    }
+  };
+
+  // 토큰 교환 처리 중복 방지용 ref
+  const tokenExchangeRef = useRef(false);
+
+  // 인증 상태 확인 및 토큰 교환 처리
   useEffect(() => {
-    const token = getAccessToken();
     const currentPath = window.location.pathname;
     const hasTempToken = document.cookie.includes("tempToken");
     
     console.log("=== HomePage 인증 확인 ===");
     console.log("Current path:", currentPath);
-    console.log("Token exists:", !!token);
+    console.log("Token exists:", !!accessToken);
+    console.log("Is authenticated:", isAuthenticated);
     console.log("Has tempToken cookie:", hasTempToken);
-    
-    // ⚠️ 가입 완료 판단 기준 (백엔드 리다이렉트 경로 기준으로 통일):
-    // 1. 백엔드가 /welcome으로 리다이렉트 → 회원가입 필요
-    // 2. 백엔드가 /home으로 리다이렉트 → 가입 완료
-    // 3. /home 또는 /home-authenticated 경로에 있으면 가입 완료된 사용자로 간주
+    console.log("All cookies:", document.cookie);
+    console.log("Referrer:", document.referrer);
     
     // 이미 /auth/callback이나 /welcome 경로에 있으면 리다이렉트하지 않음 (무한 루프 방지)
     if (currentPath === "/auth/callback" || currentPath === "/welcome") {
@@ -1003,17 +1007,62 @@ export function HomePage() {
       return;
     }
     
-    // 토큰이 없고 tempToken 쿠키가 있으면 (구글 로그인 직후) AuthCallbackPage로 리다이렉트
-    if (!token && hasTempToken) {
-      console.log("HomePage: 토큰 없음 + tempToken 쿠키 있음 -> /auth/callback으로 리다이렉트");
-      navigate("/auth/callback", { replace: true });
+    // /home-authenticated 경로에서는 토큰 교환을 시도하지 않음 (이미 인증 완료)
+    if (currentPath === "/home-authenticated") {
+      console.log("HomePage: /home-authenticated 경로 -> 이미 인증 완료된 사용자");
       return;
     }
     
-    // 토큰이 없으면 로그인 필요
-    if (!token) {
-      console.log("HomePage: 토큰 없음 -> 로그인 필요");
-      // 로그인 페이지로 리다이렉트하거나 홈 유지 (공개 페이지일 수 있음)
+    // ⚠️ 중요: 백엔드는 구글 로그인 시 무조건 /home으로 리다이렉트함
+    // 토큰이 없고 /home 경로에 있으면 (구글 로그인 직후) 토큰 교환 시도
+    // tempToken 쿠키가 있든 없든 백엔드가 /home으로 리다이렉트했다는 것은 인증이 완료되었다는 의미
+    if (!accessToken && currentPath === "/home" && !tokenExchangeRef.current) {
+      console.log("HomePage: 토큰 없음 + /home 경로 -> 구글 로그인 직후로 판단, 토큰 교환 시작");
+      console.log("tempToken 쿠키:", hasTempToken ? "있음" : "없음 (백엔드가 세션 기반일 수 있음)");
+      
+      // 중복 실행 방지
+      tokenExchangeRef.current = true;
+      
+      const exchangeAndSaveToken = async () => {
+        try {
+          // 백엔드가 세션 기반 인증을 사용할 수도 있으므로 쿠키 없이도 시도
+          const tokenResponse = await exchangeToken();
+          const token = tokenResponse.data.token;
+          
+          // JWT 토큰에서 role 추출
+          const decoded = decodeJWT(token);
+          const role: Role = 
+            (decoded?.role as Role) || 
+            (decoded?.authority as Role) || 
+            ((decoded?.authorities as any)?.[0] as Role) ||
+            ((decoded?.roles as any)?.[0] as Role) ||
+            "MEMBER"; // 기본값
+          
+          console.log("=== HomePage: 토큰 교환 완료 ===");
+          console.log("Role:", role);
+          console.log("==============================");
+          
+          // 토큰 저장
+          setAuth(token, role);
+          
+          // /home-authenticated로 리다이렉트
+          navigate("/home-authenticated", { replace: true });
+        } catch (err) {
+          console.error("HomePage: 토큰 교환 실패", err);
+          // 토큰 교환 실패 시 ref 초기화하여 재시도 가능하도록
+          tokenExchangeRef.current = false;
+          // 에러가 발생해도 공개 페이지로 표시 (로그인하지 않은 사용자도 볼 수 있음)
+          console.log("HomePage: 토큰 교환 실패 -> 공개 페이지로 표시");
+        }
+      };
+      
+      exchangeAndSaveToken();
+      return;
+    }
+    
+    // 토큰이 없으면 로그인 필요 (하지만 공개 페이지이므로 그냥 표시)
+    if (!accessToken) {
+      console.log("HomePage: 토큰 없음 -> 공개 페이지로 표시");
       return;
     }
     
@@ -1021,8 +1070,7 @@ export function HomePage() {
     // 백엔드가 /home으로 리다이렉트했다는 것은 가입 완료되었다는 의미
     console.log("HomePage: /home 경로 → 가입 완료된 사용자 (백엔드 리다이렉트 기준)");
     console.log("=========================");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // navigate를 의존성에서 제거하여 무한 루프 방지
+  }, [accessToken, isAuthenticated, navigate]);
   
   // Activities와 Sessions 데이터 가져오기
   useEffect(() => {

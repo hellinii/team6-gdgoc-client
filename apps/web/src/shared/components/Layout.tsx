@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/app/auth/auth.store";
 import { clearAuth } from "@/app/auth/auth.store";
+import { logout } from "@/app/auth/auth.api";
 
 // Figma에서 가져온 이미지 URL
 const imgProfile = "https://www.figma.com/api/mcp/asset/44eb4efe-36a9-49d7-8920-a04799c25f47";
@@ -281,7 +282,7 @@ export function Layout() {
     if (currentPath.startsWith("/projects")) {
       return "projects";
     }
-    if (currentPath.startsWith("/about")) {
+    if (currentPath.startsWith("/mypage")) {
       return "mypage";
     }
     return "about"; // 기본값
@@ -364,8 +365,11 @@ export function Layout() {
     window.location.href = oauthUrl;
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsProfileExpanded(false);
+    // 백엔드 로그아웃 API 호출 (세션 및 쿠키 정리)
+    await logout();
+    // 클라이언트에서도 인증 상태 클리어
     clearAuth();
     navigate("/", { replace: true });
   };
@@ -411,7 +415,7 @@ export function Layout() {
               <p>Project</p>
             </Link>
             <Link 
-              to="/about" 
+              to="/mypage" 
               css={gnbLinkStyle(activePath === "mypage")}
               ref={(el) => { linkRefs.current[3] = el; }}
             >
