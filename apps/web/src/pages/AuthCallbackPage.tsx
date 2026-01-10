@@ -136,8 +136,8 @@ export function AuthCallbackPage() {
           const role: Role = 
             (decoded?.role as Role) || 
             (decoded?.authority as Role) || 
-            (decoded?.authorities?.[0] as Role) ||
-            (decoded?.roles?.[0] as Role) ||
+            ((decoded?.authorities as any)?.[0] as Role) ||
+            ((decoded?.roles as any)?.[0] as Role) ||
             "MEMBER"; // 기본값
           
           console.log("=== 토큰 교환 완료 ===");

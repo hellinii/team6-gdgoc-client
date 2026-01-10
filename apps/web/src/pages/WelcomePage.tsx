@@ -1164,8 +1164,8 @@ export function WelcomePage() {
       const finalRole: Role = 
         (decoded?.role as Role) || 
         (decoded?.authority as Role) || 
-        (decoded?.authorities?.[0] as Role) ||
-        (decoded?.roles?.[0] as Role) ||
+        ((decoded?.authorities as any)?.[0] as Role) ||
+        ((decoded?.roles as any)?.[0] as Role) ||
         "USER"; // 회원가입 완료 후에는 기본적으로 USER 역할
       
       console.log("=== 최종 토큰 교환 완료 ===");
