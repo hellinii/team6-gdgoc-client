@@ -3,7 +3,18 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 
 export default defineConfig({
-  plugins: [react()],
+  server: {
+    port: 3000,
+    strictPort: true // 포트가 사용 중이면 에러 발생
+  },
+  plugins: [
+    react({
+      jsxImportSource: "@emotion/react",
+      babel: {
+        plugins: ["@emotion/babel-plugin"]
+      }
+    })
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src")
