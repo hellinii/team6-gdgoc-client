@@ -1,7 +1,6 @@
 import { Navigate, createBrowserRouter } from "react-router-dom";
 import { Layout } from "@/shared/components/Layout";
 import { LandingPage } from "@/pages/LandingPage";
-import { AboutPage } from "@/pages/AboutPage";
 import { HomePage } from "@/pages/HomePage";
 import { MembersPage } from "@/pages/MembersPage";
 import { MemberDetailPage } from "@/pages/MemberDetailPage";
@@ -20,7 +19,6 @@ export const router = createBrowserRouter([
   {
     element: <Layout />,
     children: [
-      { path: "/about", element: <AboutPage /> },
       { path: "/home", element: <HomePage /> }, // 인증 없이 누구나 접근 가능, HomePage에서 인증 상태 확인
       { path: "/auth/callback", element: <AuthCallbackPage /> },
       { path: "/login", element: <AuthCallbackPage /> }, // 백엔드가 /login?error로 리다이렉트하는 경우 처리

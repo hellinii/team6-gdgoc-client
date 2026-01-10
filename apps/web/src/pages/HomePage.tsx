@@ -677,8 +677,9 @@ const sessionCardImageStyle = css`
   }
 
   img {
-    width: 60px;
-    height: 60px;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 `;
 
@@ -781,37 +782,18 @@ const footerLogoStyle = css`
 `;
 
 const footerLogoIconStyle = css`
-  width: 40px;
-  height: 40px;
-  position: relative;
+  width: 60px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-`;
-
-const footerLogoBracketLeftStyle = css`
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  transform: translateY(-50%) rotate(-45deg);
-  width: 16px;
-  height: 16px;
-  border-left: 2.5px solid #8e8e8e;
-  border-bottom: 2.5px solid #8e8e8e;
-  box-sizing: border-box;
-`;
-
-const footerLogoBracketRightStyle = css`
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%) rotate(135deg);
-  width: 16px;
-  height: 16px;
-  border-right: 2.5px solid #8e8e8e;
-  border-top: 2.5px solid #8e8e8e;
-  box-sizing: border-box;
+  
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
 `;
 
 const footerLogoTextStyle = css`
@@ -933,6 +915,7 @@ interface Session {
   title: string;
   content: string;
   partName: string;
+  imageUrl?: string;
 }
 
 interface ActivitiesResponse {
@@ -1428,7 +1411,7 @@ export function HomePage() {
                 sessions.slice((currentSessionPage - 1) * sessionsPerPage, currentSessionPage * sessionsPerPage).map((session) => (
                   <div key={session.id} css={sessionCardStyle}>
                     <div css={sessionCardImageStyle}>
-                      <img src={imgSession} alt={session.title} />
+                      <img src={session.imageUrl || imgSession} alt={session.title} />
                     </div>
                     <p css={sessionCardTitleStyle}>{session.title}</p>
                     <p css={sessionCardTextStyle}>
@@ -1445,7 +1428,7 @@ export function HomePage() {
                 sessions.map((session) => (
                   <div key={session.id} css={sessionCardStyle}>
                     <div css={sessionCardImageStyle}>
-                      <img src={imgSession} alt={session.title} />
+                      <img src={session.imageUrl || imgSession} alt={session.title} />
                     </div>
                     <p css={sessionCardTitleStyle}>{session.title}</p>
                     <p css={sessionCardTextStyle}>
@@ -1471,8 +1454,7 @@ export function HomePage() {
             <div css={footerLeftContentStyle}>
               <div css={footerLogoStyle}>
                 <div css={footerLogoIconStyle}>
-                  <div css={footerLogoBracketLeftStyle} />
-                  <div css={footerLogoBracketRightStyle} />
+                  <img src="/Symbol.svg" alt="GDGoC Logo" />
                 </div>
                 <div css={footerLogoTextStyle}>
                   <p>Google Developer Groups on Campus</p>
@@ -1501,7 +1483,7 @@ export function HomePage() {
                 </a>
               </div>
               <div css={footerLinkRowStyle}>
-                <div css={footerLinkStyle} onClick={() => navigate("/about")}>
+                <div css={footerLinkStyle} onClick={() => navigate("/home")}>
                   <p>About us</p>
                 </div>
                 <div css={footerLinkStyle} onClick={() => navigate("/member")}>

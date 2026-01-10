@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { css } from "@emotion/react";
-import { getCurrentUser, type UserInfo } from "@/app/auth/auth.api";
+import { motion, AnimatePresence } from "framer-motion";
+import { getCurrentUser, type UserInfo, updateUserProfile } from "@/app/auth/auth.api";
 import { useAuth } from "@/app/auth/auth.store";
 import { http } from "@/shared/api/http";
 import type { FieldStatus } from "@/shared/components/SelectionList";
@@ -114,6 +116,13 @@ const heroContentStyle = css`
   text-align: left;
 `;
 
+const heroNameRowStyle = css`
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+`;
+
 const heroTitleStyle = css`
   font-family: "Pretendard Variable", sans-serif;
   font-weight: 500;
@@ -136,12 +145,19 @@ const heroSubtitleStyle = css`
   padding: 0;
 `;
 
+const heroBadgesRowStyle = css`
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 16px;
+`;
+
 const heroBadgesStyle = css`
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-  margin-top: 8px;
 `;
 
 const heroBadgeStyle = css`
@@ -159,7 +175,6 @@ const heroSocialLinksStyle = css`
   display: flex;
   gap: 12px;
   align-items: center;
-  margin-top: 16px;
 `;
 
 const heroSocialLinkStyle = css`
@@ -179,12 +194,45 @@ const heroSocialLinkStyle = css`
   }
 `;
 
+const heroBioContainerStyle = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 24px;
+  width: 100%;
+`;
+
+const heroBioEditButtonStyle = css`
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #eaeaea;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.7;
+  }
+  
+  img {
+    width: 16px;
+    height: 16px;
+  }
+`;
+
 const heroBioStyle = css`
   font-family: "Pretendard Variable", sans-serif;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.6;
   color: #b3b3b3;
-  margin-top: 16px;
+  text-align: left;
+  flex: 1;
+  margin: 0;
 `;
 
 const heroButtonStyle = css`
@@ -232,16 +280,31 @@ const contentWrapperStyle = css`
   max-width: 1440px;
   padding: 96px clamp(20px, 8.9%, 128px);
   box-sizing: border-box;
-  background-color: #ffffff;
 `;
 
 const sectionStyle = css`
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 24px;
   align-items: flex-start;
   width: 100%;
   box-sizing: border-box;
+`;
+
+const stackSectionStyle = css`
+  display: flex;
+  gap: clamp(20px, 15.8%, 227px);
+  align-items: flex-start;
+  width: 100%;
+  max-width: 1440px;
+  padding: 0 clamp(20px, 8.9%, 128px);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    gap: 40px;
+  }
 `;
 
 const sectionHeaderStyle = css`
@@ -249,6 +312,21 @@ const sectionHeaderStyle = css`
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  margin-bottom: 0;
+`;
+
+const stackSectionHeaderStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+  flex-shrink: 0;
+`;
+
+const stackSectionTitleRowStyle = css`
+  display: flex;
+  align-items: center;
+  gap: 16px;
 `;
 
 const sectionButtonsStyle = css`
@@ -292,6 +370,33 @@ const cardsGridStyle = css`
   width: 100%;
 `;
 
+const membersScrollContainerStyle = css`
+  display: flex;
+  gap: 24px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 8px;
+  
+  &::-webkit-scrollbar {
+    height: 8px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: #f5f5f5;
+    border-radius: 4px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: #eaeaea;
+    border-radius: 4px;
+    
+    &:hover {
+      background: #d0d0d0;
+    }
+  }
+`;
+
 const stackCardStyle = css`
   background-color: #f5f5f5;
   border: 1px solid #eaeaea;
@@ -299,64 +404,181 @@ const stackCardStyle = css`
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  position: relative;
 `;
 
-const stackCardHeaderStyle = css`
+const stackCardEditButtonsStyle = css`
+  position: absolute;
+  top: 12px;
+  right: 12px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  gap: 8px;
+  z-index: 10;
 `;
 
-const stackCardTitleStyle = css`
-  font-family: "Pretendard Variable", sans-serif;
-  font-size: 16px;
-  font-weight: 500;
+const stackCardEditButtonStyle = css`
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.7;
+  }
+`;
+
+const stackCardModifyButtonStyle = css`
+  ${stackCardEditButtonStyle}
+  background-color: #ffffff;
   color: #2c2c2c;
-  margin: 0;
+`;
+
+const stackCardDeleteButtonStyle = css`
+  ${stackCardEditButtonStyle}
+  background-color: #ea4335;
+  color: #ffffff;
 `;
 
 const stackCardPercentStyle = css`
   font-family: "Pretendard Variable", sans-serif;
-  font-size: 14px;
-  color: #6e6e6e;
+  font-size: 48px;
+  font-weight: 600;
+  color: #2c2c2c;
   margin: 0;
+  line-height: 1;
 `;
 
 const stackCardContentStyle = css`
   min-height: 120px;
   background-color: #ffffff;
   border-radius: 8px;
-  padding: 16px;
-  display: flex;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(7, 1fr);
+  gap: 6px;
   align-items: center;
   justify-content: center;
 `;
 
-const stackCardPlaceholderStyle = css`
+const stackCardDotStyle = css`
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  aspect-ratio: 1;
+`;
+
+const stackCardDescriptionStyle = css`
   font-family: "Pretendard Variable", sans-serif;
-  font-size: 12px;
-  color: #b3b3b3;
-  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #6e6e6e;
+  margin: 0;
 `;
 
 const projectCardStyle = css`
-  background-color: #ffffff;
-  border: 1px solid #eaeaea;
-  border-radius: 12px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  position: relative;
+`;
+
+const projectCardEditButtonsStyle = css`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+`;
+
+const projectCardModifyButtonStyle = css`
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.7;
+  }
+  
+  img {
+    width: 12px;
+    height: 12px;
+  }
+`;
+
+const projectCardDeleteButtonStyle = css`
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #ea4335;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.7;
+  }
+  
+  svg {
+    width: 12px;
+    height: 12px;
+    color: #ffffff;
+  }
 `;
 
 const projectCardImageStyle = css`
-  width: 100%;
-  height: 200px;
+  width: 280px;
+  height: 280px;
   background-color: #f5f5f5;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
+  overflow: hidden;
+  
+  img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+  }
+`;
+
+const projectCardAddIconStyle = css`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #eaeaea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  
+  svg {
+    width: 16px;
+    height: 16px;
+    color: #2c2c2c;
+  }
 `;
 
 const projectCardTitleStyle = css`
@@ -364,33 +586,47 @@ const projectCardTitleStyle = css`
   font-size: 16px;
   font-weight: 500;
   color: #2c2c2c;
-  margin: 16px 16px 8px;
+  margin: 16px 0 8px;
+  text-align: center;
 `;
 
 const projectCardPlaceholderStyle = css`
   font-family: "Pretendard Variable", sans-serif;
   font-size: 12px;
   color: #b3b3b3;
-  margin: 0 16px 16px;
+  margin: 0;
+  text-align: center;
 `;
 
 const memberCardStyle = css`
-  background-color: #ffffff;
+  background-color: #f5f5f5;
   border: 1px solid #eaeaea;
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  min-width: 200px;
+  flex-shrink: 0;
 `;
 
 const memberCardImageStyle = css`
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
   background-color: #eaeaea;
   object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+  }
 `;
 
 const memberCardNameStyle = css`
@@ -399,6 +635,8 @@ const memberCardNameStyle = css`
   font-weight: 500;
   color: #2c2c2c;
   margin: 0;
+  text-align: center;
+  line-height: 1.4;
 `;
 
 const memberCardBadgesStyle = css`
@@ -424,6 +662,319 @@ const placeholderTextStyle = css`
   color: #b3b3b3;
   text-align: center;
   margin-top: 8px;
+`;
+
+// 플로팅 버튼 스타일
+const floatingButtonContainerStyle = css`
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  z-index: 1000;
+  pointer-events: none;
+`;
+
+const floatingButtonBackdropStyle = css`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+`;
+
+const floatingButtonStyle = css`
+  background-color: #2c2c2c;
+  color: #ffffff;
+  border: none;
+  border-radius: 22px;
+  padding: 12px 24px;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.9;
+  }
+`;
+
+// 모달 스타일
+const modalOverlayStyle = css`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+`;
+
+const modalStyle = css`
+  background-color: #fafafa;
+  border-radius: 16px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: center;
+  width: 380px;
+  max-width: 380px;
+  min-width: 380px;
+  box-sizing: border-box;
+`;
+
+const modalHeaderStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+`;
+
+const modalLogoStyle = css`
+  width: 100.999px;
+  height: 50px;
+  position: relative;
+  flex-shrink: 0;
+  margin: 0 auto;
+`;
+
+const logoPartStyle = css`
+  position: absolute;
+  width: 15.039px;
+  height: 45.098px;
+  border-radius: 59.215px;
+`;
+
+const logoOffset = "23.36%";
+
+const logoPart1Style = css`
+  ${logoPartStyle}
+  top: 28.91%;
+  left: calc(53.28% + ${logoOffset});
+  transform: rotate(59.039deg) skewX(358.031deg);
+  background-color: #fbbc04;
+  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 2px 6px 2px rgba(0, 0, 0, 0.15);
+`;
+
+const logoPart2Style = css`
+  ${logoPartStyle}
+  top: 0;
+  left: calc(0.71% + ${logoOffset});
+  transform: rotate(59.039deg) skewX(358.031deg);
+  background-color: #ea4335;
+`;
+
+const logoPart3Style = css`
+  ${logoPartStyle}
+  top: 0;
+  left: calc(53.28% + ${logoOffset});
+  transform: rotate(120.961deg) scaleY(-1) skewX(358.031deg);
+  background-color: #0f9d58;
+`;
+
+const logoPart4Style = css`
+  ${logoPartStyle}
+  top: 28.91%;
+  left: ${logoOffset};
+  width: 15.039px;
+  height: 46.732px;
+  transform: rotate(120.961deg) scaleY(-1) skewX(358.031deg);
+  background-color: #4285f4;
+  box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 2px 6px 2px rgba(0, 0, 0, 0.15);
+`;
+
+const modalTitleStyle = css`
+  font-family: "Pretendard Variable", sans-serif;
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1.2;
+  color: #2c2c2c;
+  margin: 0;
+  text-align: center;
+`;
+
+const modalMessageContainerStyle = css`
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+`;
+
+const modalMessageStyle = css`
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #2c2c2c;
+  margin: 0;
+  text-align: left;
+  
+  .warning {
+    color: #ef4444;
+  }
+`;
+
+const modalButtonsStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 288px;
+  align-items: stretch;
+`;
+
+const modalCancelButtonStyle = css`
+  background-color: #f5f5f5;
+  border: 1px solid #eaeaea;
+  border-radius: 16px;
+  padding: 3px 20px;
+  height: 36px;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  color: #4b4b4b;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+
+  &:hover {
+    background-color: #eaeaea;
+  }
+`;
+
+const modalConfirmButtonStyle = css`
+  background-color: #ef4444;
+  border: none;
+  border-radius: 16px;
+  padding: 3px 20px;
+  height: 36px;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+
+  &:hover {
+    opacity: 0.9;
+  }
+`;
+
+// 수정 모달 폼 스타일
+const editModalFormStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+`;
+
+const editModalInputStyle = css`
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #eaeaea;
+  border-radius: 8px;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 14px;
+  color: #2c2c2c;
+  background-color: #ffffff;
+  box-sizing: border-box;
+  
+  &:focus {
+    outline: none;
+    border-color: #4285f4;
+  }
+  
+  &::placeholder {
+    color: #b3b3b3;
+  }
+`;
+
+const editModalTextareaStyle = css`
+  ${editModalInputStyle}
+  min-height: 100px;
+  resize: vertical;
+`;
+
+const editModalLabelStyle = css`
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: #2c2c2c;
+  margin: 0;
+`;
+
+const editModalSnsInputContainerStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`;
+
+const editModalSnsInputRowStyle = css`
+  display: flex;
+  gap: 8px;
+  align-items: center;
+`;
+
+const editModalAddButtonStyle = css`
+  padding: 8px 16px;
+  background-color: #eaeaea;
+  border: none;
+  border-radius: 8px;
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 12px;
+  color: #2c2c2c;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  
+  &:hover {
+    background-color: #d1d1d1;
+  }
+`;
+
+const editModalRemoveButtonStyle = css`
+  padding: 4px 8px;
+  background-color: #ea4335;
+  border: none;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  
+  &:hover {
+    opacity: 0.9;
+  }
+`;
+
+const editModalStackRowStyle = css`
+  display: flex;
+  gap: 12px;
+  align-items: center;
+`;
+
+const editModalPercentInputStyle = css`
+  ${editModalInputStyle}
+  width: 100px;
+  text-align: center;
 `;
 
 const sectionTitleStyle = css`
@@ -723,6 +1274,142 @@ const buttonStyle = (isEnabled: boolean) => css`
   }
 `;
 
+const footerStyle = css`
+  width: 100%;
+  position: relative;
+  padding: 104px 0 120px;
+  min-height: auto;
+  overflow: visible;
+`;
+
+const footerContentStyle = css`
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 8.9%, 128px);
+  padding-bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 212px;
+  box-sizing: border-box;
+  position: relative;
+  min-height: auto;
+`;
+
+const footerLeftStyle = css`
+  flex: 1 1 0;
+  min-width: 800px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+`;
+
+const footerLeftContentStyle = css`
+  width: 331px;
+  display: flex;
+  flex-direction: column;
+  gap: 50px;
+  align-items: flex-start;
+`;
+
+const footerLogoStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: flex-start;
+`;
+
+const footerLogoIconStyle = css`
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+`;
+
+const footerLogoTextStyle = css`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+
+  p {
+    font-family: "Pretendard Variable", sans-serif;
+    font-size: 16px;
+    line-height: 22.4px;
+    color: #6e6e6e;
+    margin: 0;
+    font-weight: 400;
+    
+    &:first-of-type {
+      text-align: right;
+    }
+  }
+`;
+
+const footerCopyrightStyle = css`
+  font-family: "Pretendard Variable", sans-serif;
+  font-size: 16px;
+  line-height: 22.4px;
+  color: #6e6e6e;
+  margin: 0;
+  text-align: center;
+  align-self: stretch;
+`;
+
+const footerLinksStyle = css`
+  width: 425px;
+  display: flex;
+  flex-direction: column;
+  gap: 42px;
+  align-items: flex-start;
+`;
+
+const footerLinkRowStyle = css`
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: flex-start;
+`;
+
+const footerLinkStyle = css`
+  padding: 4px 8px;
+  border-radius: 15px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  background: none;
+  border: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+
+  &:hover {
+    opacity: 0.7;
+  }
+
+  p {
+    font-family: "Pretendard Variable", sans-serif;
+    font-size: 16px;
+    line-height: 22.4px;
+    color: #4b4b4b;
+    margin: 0;
+    font-weight: 400;
+    text-align: center;
+    white-space: nowrap;
+  }
+`;
+
 type PartMember = {
   id: number;
   name: string;
@@ -732,6 +1419,7 @@ type PartMember = {
 };
 
 export function MyPage() {
+  const navigate = useNavigate();
   const { accessToken } = useAuth();
   const profileSectionRef = useRef<HTMLDivElement>(null);
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
@@ -741,6 +1429,22 @@ export function MyPage() {
   const [partMembers, setPartMembers] = useState<PartMember[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [membersLoading, setMembersLoading] = useState(false);
+  const [isStackEditMode, setIsStackEditMode] = useState(false);
+  const [showClearAllModal, setShowClearAllModal] = useState(false);
+  
+  // 수정 모달 상태
+  const [editingItem, setEditingItem] = useState<{
+    type: 'bio' | 'profileImage' | 'snsLinks' | 'stack' | null;
+    index?: number;
+    data?: any;
+  }>({ type: null });
+  
+  // 수정 폼 상태
+  const [editBio, setEditBio] = useState("");
+  const [editProfileImageUrl, setEditProfileImageUrl] = useState("");
+  const [editSnsLinks, setEditSnsLinks] = useState<string[]>([]);
+  const [editStackName, setEditStackName] = useState("");
+  const [editStackPercent, setEditStackPercent] = useState(0);
   
   // 온보딩 폼 상태
   const [formData, setFormData] = useState({
@@ -921,6 +1625,103 @@ export function MyPage() {
     setTouchedFields((prev) => new Set(prev).add(name));
   };
 
+  // 프로필 bio 수정 핸들러
+  const handleEditBio = () => {
+    setEditBio(userInfo?.bio || "");
+    setEditingItem({ type: 'bio' });
+  };
+
+  // 프로필 이미지 수정 핸들러
+  const handleEditProfileImage = () => {
+    setEditProfileImageUrl(userInfo?.profileImageUrl || "");
+    setEditingItem({ type: 'profileImage' });
+  };
+
+  // SNS 링크 수정 핸들러
+  const handleEditSnsLinks = () => {
+    setEditSnsLinks(userInfo?.snsLinks || []);
+    setEditingItem({ type: 'snsLinks' });
+  };
+
+  // Stack 수정 핸들러
+  const handleEditStack = (index: number) => {
+    const stacks = userInfo?.techStacks || [];
+    setEditStackName(stacks[index] || "");
+    // 퍼센트는 임시로 계산 (실제로는 백엔드에서 받아와야 함)
+    setEditStackPercent(43);
+    setEditingItem({ type: 'stack', index });
+  };
+
+  // Stack 삭제 핸들러
+  const handleDeleteStack = async (index: number) => {
+    if (!userInfo || !accessToken) return;
+    
+    const stacks = [...(userInfo.techStacks || [])];
+    stacks.splice(index, 1);
+    
+    // null이나 undefined 값 제거
+    const filteredStacks = stacks.filter(stack => stack != null && stack.trim() !== "");
+    
+    try {
+      console.log("Deleting stack, new stacks:", filteredStacks);
+      const updated = await updateUserProfile(accessToken, {
+        techStacks: filteredStacks
+      });
+      setUserInfo(updated);
+    } catch (err) {
+      console.error("Failed to delete stack:", err);
+      alert("스택 삭제에 실패했습니다.");
+    }
+  };
+
+  // 프로필 업데이트 핸들러
+  const handleUpdateProfile = async () => {
+    if (!accessToken) return;
+
+    try {
+      let updateData: any = {};
+
+      if (editingItem.type === 'bio') {
+        // bio는 빈 문자열도 허용할 수 있으므로 항상 포함
+        updateData.bio = editBio;
+      } else if (editingItem.type === 'profileImage') {
+        // profileImageUrl은 빈 문자열도 허용할 수 있으므로 항상 포함
+        updateData.profileImageUrl = editProfileImageUrl || null;
+      } else if (editingItem.type === 'snsLinks') {
+        // 빈 배열도 허용
+        updateData.snsLinks = editSnsLinks.filter(link => link.trim() !== "");
+      } else if (editingItem.type === 'stack' && editingItem.index !== undefined) {
+        const stacks = [...(userInfo?.techStacks || [])];
+        if (editStackName.trim()) {
+          stacks[editingItem.index] = editStackName.trim();
+          // null이나 undefined 값 제거
+          updateData.techStacks = stacks.filter(stack => stack != null && stack.trim() !== "");
+        } else {
+          // 스택 이름이 비어있으면 해당 인덱스 제거
+          stacks.splice(editingItem.index, 1);
+          // null이나 undefined 값 제거
+          updateData.techStacks = stacks.filter(stack => stack != null && stack.trim() !== "");
+        }
+      }
+
+      console.log("Updating profile with data:", updateData);
+      const updated = await updateUserProfile(accessToken, updateData);
+      setUserInfo(updated);
+      setEditingItem({ type: null });
+    } catch (err) {
+      console.error("Failed to update profile:", err);
+      alert("프로필 업데이트에 실패했습니다.");
+    }
+  };
+
+  // 프로젝트 삭제 핸들러
+  const handleDeleteProject = async (index: number) => {
+    if (!accessToken) return;
+    // 프로젝트 삭제는 현재 API가 없으므로 로컬 상태만 업데이트
+    const newProjects = projects.filter((_, i) => i !== index);
+    setProjects(newProjects);
+  };
+
   const handleFocus = (name: string) => {
     setFocusedField(name);
   };
@@ -1016,53 +1817,69 @@ export function MyPage() {
         <div css={heroContentStyle}>
           {userInfo && !loading && !showOnboardingForm ? (
             <>
-              <p css={heroTitleStyle}>{userInfo.name || "사용자"}</p>
-              {userInfo.major && <p css={heroSubtitleStyle}>{userInfo.major}</p>}
-              <div css={heroBadgesStyle}>
-                {userInfo.role && <span css={heroBadgeStyle}>{userInfo.role}</span>}
-                {userInfo.generation && <span css={heroBadgeStyle}>{userInfo.generation}기</span>}
-                {userInfo.techStacks && userInfo.techStacks.length > 0 && (
-                  <span css={heroBadgeStyle}>{userInfo.techStacks[0]}</span>
+              {/* 이름과 전공을 같은 줄에 */}
+              <div css={heroNameRowStyle}>
+                <p css={heroTitleStyle}>{userInfo.name || "사용자"}</p>
+                {userInfo.major && <p css={heroSubtitleStyle}>{userInfo.major}</p>}
+              </div>
+              
+              {/* 배지들과 SNS 아이콘을 같은 줄에 */}
+              <div css={heroBadgesRowStyle}>
+                <div css={heroBadgesStyle}>
+                  {userInfo.role && <span css={heroBadgeStyle}>{userInfo.role}</span>}
+                  {userInfo.generation && <span css={heroBadgeStyle}>{userInfo.generation}기</span>}
+                  {userInfo.techStacks && userInfo.techStacks.length > 0 && (
+                    <span css={heroBadgeStyle}>{userInfo.techStacks[0]}</span>
+                  )}
+                </div>
+                <div css={heroSocialLinksStyle}>
+                  {userInfo.snsLinks && userInfo.snsLinks.length > 0 && (
+                    <>
+                      {userInfo.snsLinks.map((link, idx) => {
+                        const url = link.toLowerCase();
+                        if (url.includes("github")) {
+                          return (
+                            <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
+                              <img src="/Girhub.png" alt="GitHub" width="24" height="24" />
+                            </a>
+                          );
+                        } else if (url.includes("instagram")) {
+                          return (
+                            <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
+                              <img src="/Instagram.png" alt="Instagram" width="24" height="24" />
+                            </a>
+                          );
+                        } else if (url.includes("notion")) {
+                          return (
+                            <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
+                              <img src="/Notion.png" alt="Notion" width="24" height="24" />
+                            </a>
+                          );
+                        }
+                        return null;
+                      })}
+                    </>
+                  )}
+                  {isStackEditMode && (
+                    <button css={heroBioEditButtonStyle} title="SNS 링크 수정" onClick={handleEditSnsLinks}>
+                      <img src="/edit.svg" alt="수정" width="16" height="16" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              
+              <div css={heroBioContainerStyle}>
+                {isStackEditMode && (
+                  <button css={heroBioEditButtonStyle} title="수정" onClick={handleEditBio}>
+                    <img src="/edit.svg" alt="수정" width="16" height="16" />
+                  </button>
+                )}
+                {userInfo.bio ? (
+                  <p css={heroBioStyle}>{userInfo.bio}</p>
+                ) : (
+                  <p css={heroBioStyle}>등록된 내용이 없습니다.</p>
                 )}
               </div>
-              {userInfo.snsLinks && userInfo.snsLinks.length > 0 && (
-                <div css={heroSocialLinksStyle}>
-                  {userInfo.snsLinks.map((link, idx) => {
-                    const url = link.toLowerCase();
-                    if (url.includes("linkedin")) {
-                      return (
-                        <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
-                            <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                          </svg>
-                        </a>
-                      );
-                    } else if (url.includes("youtube")) {
-                      return (
-                        <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
-                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-                          </svg>
-                        </a>
-                      );
-                    } else if (url.includes("instagram")) {
-                      return (
-                        <a key={idx} href={link} target="_blank" rel="noopener noreferrer" css={heroSocialLinkStyle}>
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
-                            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                          </svg>
-                        </a>
-                      );
-                    }
-                    return null;
-                  })}
-                </div>
-              )}
-              {userInfo.bio ? (
-                <p css={heroBioStyle}>{userInfo.bio}</p>
-              ) : (
-                <p css={heroBioStyle}>등록된 내용이 없습니다.</p>
-              )}
             </>
           ) : (
             <p css={heroTitleStyle}>My Page</p>
@@ -1079,51 +1896,109 @@ export function MyPage() {
       <div css={contentWrapperStyle}>
         {/* StaCK Section */}
         {userInfo && !loading && !showOnboardingForm && (
-          <section css={sectionStyle} ref={profileSectionRef}>
-            <div css={sectionHeaderStyle}>
-              <p css={sectionTitleStyle}>StaCK</p>
-              <div css={sectionButtonsStyle}>
-                <button css={addButtonStyle} title="추가">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M8 2a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2H9v4a1 1 0 1 1-2 0V9H3a1 1 0 1 1 0-2h4V3a1 1 0 0 1 1-1z"/>
-                  </svg>
-                </button>
-                <button css={settingsButtonStyle} title="설정">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492zM5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0z"/>
-                    <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a1.873 1.873 0 0 1-1.255 1.327l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a1.873 1.873 0 0 1 1.255 1.327l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a1.873 1.873 0 0 1 1.255-1.327l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a1.873 1.873 0 0 1-1.255-1.327l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 1.255 1.327l.319.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.255 1.327l-.094.319c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-1.255-1.327l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094a1.873 1.873 0 0 0 1.255-1.327l.094-.319z"/>
-                  </svg>
-                </button>
+          <section css={stackSectionStyle} ref={profileSectionRef}>
+            <div css={stackSectionHeaderStyle}>
+              <div css={stackSectionTitleRowStyle}>
+                <p css={sectionTitleStyle}>StaCK</p>
+                <div css={sectionButtonsStyle}>
+                  <button css={addButtonStyle} title="추가">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M8 2a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2H9v4a1 1 0 1 1-2 0V9H3a1 1 0 1 1 0-2h4V3a1 1 0 0 1 1-1z"/>
+                    </svg>
+                  </button>
+                  <button 
+                    css={settingsButtonStyle} 
+                    title="설정"
+                    onClick={() => setIsStackEditMode(!isStackEditMode)}
+                  >
+                    <img src="/option.svg" alt="설정" width="16" height="16" />
+                  </button>
+                </div>
               </div>
             </div>
             <div css={cardsGridStyle}>
               {userInfo.techStacks && userInfo.techStacks.length > 0 ? (
-                userInfo.techStacks.map((stack, idx) => (
-                  <div key={idx} css={stackCardStyle}>
-                    <div css={stackCardHeaderStyle}>
-                      <p css={stackCardTitleStyle}>Program</p>
-                      <p css={stackCardPercentStyle}>%</p>
+                userInfo.techStacks.map((stack, idx) => {
+                  // 색상 배열 (피그마 디자인에 맞춰 노란색, 파란색, 초록색 등)
+                  const colors = ['#fbbc04', '#4285f4', '#34a853', '#ea4335', '#9c27b0'];
+                  const cardColor = colors[idx % colors.length];
+                  const percent = Math.floor(Math.random() * 50) + 30; // 임시 퍼센트 값
+                  
+                  return (
+                    <div key={idx} css={stackCardStyle}>
+                      {isStackEditMode && (
+                        <div css={stackCardEditButtonsStyle}>
+                          <button css={stackCardModifyButtonStyle} title="수정" onClick={() => handleEditStack(idx)}>
+                            <img src="/edit.svg" alt="수정" width="12" height="12" />
+                          </button>
+                          <button css={stackCardDeleteButtonStyle} title="삭제" onClick={() => handleDeleteStack(idx)}>
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1z"/>
+                            </svg>
+                          </button>
+                        </div>
+                      )}
+                      <p css={stackCardPercentStyle}>{percent}%</p>
+                      <div css={stackCardContentStyle}>
+                        {Array.from({ length: 63 }).map((_, dotIdx) => {
+                          const filled = dotIdx < (percent / 100 * 63);
+                          return (
+                            <div 
+                              key={dotIdx} 
+                              css={stackCardDotStyle}
+                              style={{ 
+                                backgroundColor: filled ? cardColor : '#eaeaea'
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                      <p css={stackCardDescriptionStyle}>
+                        {stack || '등록된 내용이 없습니다.'}
+                      </p>
                     </div>
-                    <div css={stackCardContentStyle}>
-                      <p css={stackCardPlaceholderStyle}>{stack}</p>
-                    </div>
-                    <p css={placeholderTextStyle}>등록된 내용이 없습니다.</p>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <>
-                  {[1, 2, 3].map((idx) => (
-                    <div key={idx} css={stackCardStyle}>
-                      <div css={stackCardHeaderStyle}>
-                        <p css={stackCardTitleStyle}>Program</p>
-                        <p css={stackCardPercentStyle}>%</p>
+                  {[1, 2, 3].map((idx) => {
+                    const colors = ['#fbbc04', '#4285f4', '#34a853'];
+                    const cardColor = colors[idx - 1];
+                    const percent = [43, 48, 52][idx - 1];
+                    
+                    return (
+                      <div key={idx} css={stackCardStyle}>
+                        {isStackEditMode && (
+                          <div css={stackCardEditButtonsStyle}>
+                            <button css={stackCardModifyButtonStyle} title="수정" onClick={() => handleEditStack(idx)}>
+                              <img src="/edit.svg" alt="수정" width="12" height="12" />
+                            </button>
+                            <button css={stackCardDeleteButtonStyle} title="삭제" onClick={() => handleDeleteStack(idx)}>
+                              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1z"/>
+                              </svg>
+                            </button>
+                          </div>
+                        )}
+                        <p css={stackCardPercentStyle}>{percent}%</p>
+                        <div css={stackCardContentStyle}>
+                          {Array.from({ length: 63 }).map((_, dotIdx) => {
+                            const filled = dotIdx < (percent / 100 * 63);
+                            return (
+                              <div 
+                                key={dotIdx} 
+                                css={stackCardDotStyle}
+                                style={{ 
+                                  backgroundColor: filled ? cardColor : '#eaeaea'
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <p css={stackCardDescriptionStyle}>등록된 내용이 없습니다.</p>
                       </div>
-                      <div css={stackCardContentStyle}>
-                        <p css={stackCardPlaceholderStyle}>등록된 내용이 없습니다.</p>
-                      </div>
-                      <p css={placeholderTextStyle}>등록된 내용이 없습니다.</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </>
               )}
             </div>
@@ -1139,9 +2014,29 @@ export function MyPage() {
                 projects.map((project, idx) => (
                   <div key={idx} css={projectCardStyle}>
                     <div css={projectCardImageStyle}>
-                      <svg width="48" height="48" viewBox="0 0 24 24" fill="#b3b3b3">
-                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                      </svg>
+                      <img src="https://www.figma.com/api/mcp/asset/da916175-5733-437f-ab2f-44b761ff15cb" alt="Project" />
+                      {isStackEditMode && (
+                        <div css={projectCardEditButtonsStyle}>
+                          <button css={projectCardModifyButtonStyle} title="수정" onClick={() => {
+                            // 프로젝트 수정 기능은 추후 구현
+                            alert("프로젝트 수정 기능은 추후 구현 예정입니다.");
+                          }}>
+                            <img src="/edit.svg" alt="수정" width="12" height="12" />
+                          </button>
+                          <button css={projectCardDeleteButtonStyle} title="삭제" onClick={() => handleDeleteProject(idx)}>
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1z"/>
+                            </svg>
+                          </button>
+                        </div>
+                      )}
+                      {!isStackEditMode && (
+                        <div css={projectCardAddIconStyle}>
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M8 2a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2H9v4a1 1 0 1 1-2 0V9H3a1 1 0 1 1 0-2h4V3a1 1 0 0 1 1-1z"/>
+                          </svg>
+                        </div>
+                      )}
                     </div>
                     <p css={projectCardTitleStyle}>Project Title</p>
                     <p css={projectCardPlaceholderStyle}>등록된 내용이 없습니다.</p>
@@ -1152,9 +2047,26 @@ export function MyPage() {
                   {[1, 2, 3].map((idx) => (
                     <div key={idx} css={projectCardStyle}>
                       <div css={projectCardImageStyle}>
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="#b3b3b3">
-                          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                        </svg>
+                        <img src="https://www.figma.com/api/mcp/asset/da916175-5733-437f-ab2f-44b761ff15cb" alt="Project" />
+                        {isStackEditMode && (
+                          <div css={projectCardEditButtonsStyle}>
+                            <button css={projectCardModifyButtonStyle} title="수정">
+                              <img src="/edit.svg" alt="수정" width="12" height="12" />
+                            </button>
+                            <button css={projectCardDeleteButtonStyle} title="삭제">
+                              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M3 8a1 1 0 0 1 1-1h8a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1z"/>
+                              </svg>
+                            </button>
+                          </div>
+                        )}
+                        {!isStackEditMode && (
+                          <div css={projectCardAddIconStyle}>
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M8 2a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2H9v4a1 1 0 1 1-2 0V9H3a1 1 0 1 1 0-2h4V3a1 1 0 0 1 1-1z"/>
+                            </svg>
+                          </div>
+                        )}
                       </div>
                       <p css={projectCardTitleStyle}>Project Title</p>
                       <p css={projectCardPlaceholderStyle}>등록된 내용이 없습니다.</p>
@@ -1170,32 +2082,37 @@ export function MyPage() {
         {userInfo && !loading && !showOnboardingForm && (
           <section css={sectionStyle}>
             <p css={sectionTitleStyle}>DESIGN Members</p>
-            <div css={cardsGridStyle}>
+            <div css={membersScrollContainerStyle}>
               {partMembers.length > 0 ? (
                 partMembers.map((member) => (
                   <div key={member.id} css={memberCardStyle}>
-                    <img
-                      src={member.profileImageUrl || "https://via.placeholder.com/80"}
-                      alt={member.name}
-                      css={memberCardImageStyle}
-                    />
+                    <div css={memberCardImageStyle}>
+                      {member.profileImageUrl ? (
+                        <img src={member.profileImageUrl} alt={member.name} />
+                      ) : (
+                        <img src="/Gender=Male 1.png" alt={member.name} />
+                      )}
+                    </div>
                     <p css={memberCardNameStyle}>{member.name}</p>
                     <div css={memberCardBadgesStyle}>
+                      <span css={memberCardBadgeStyle}>DESIGN</span>
                       {member.role && <span css={memberCardBadgeStyle}>{member.role}</span>}
                       {member.generation && <span css={memberCardBadgeStyle}>{member.generation}기</span>}
                     </div>
-                    <p css={placeholderTextStyle}>등록된 사용자가 없습니다.</p>
                   </div>
                 ))
               ) : (
                 <>
-                  {[1, 2, 3, 4].map((idx) => (
+                  {[1, 2, 3, 4, 5].map((idx) => (
                     <div key={idx} css={memberCardStyle}>
-                      <div css={memberCardImageStyle} />
-                      <p css={memberCardNameStyle}>Text</p>
+                      <div css={memberCardImageStyle}>
+                        <img src="/Gender=Male 1.png" alt="Member" />
+                      </div>
+                      <p css={memberCardNameStyle}>Text Text</p>
                       <div css={memberCardBadgesStyle}>
                         <span css={memberCardBadgeStyle}>DESIGN</span>
                         <span css={memberCardBadgeStyle}>MEMBER</span>
+                        <span css={memberCardBadgeStyle}>5th</span>
                       </div>
                       <p css={placeholderTextStyle}>등록된 사용자가 없습니다.</p>
                     </div>
@@ -1411,6 +2328,296 @@ export function MyPage() {
           </section>
         )}
       </div>
+
+      {/* Footer */}
+      <footer css={footerStyle}>
+        <div css={footerContentStyle}>
+          <div css={footerLeftStyle}>
+            <div css={footerLeftContentStyle}>
+              <div css={footerLogoStyle}>
+                <div css={footerLogoIconStyle}>
+                  <img src="/Symbol.svg" alt="GDGoC Logo" />
+                </div>
+                <div css={footerLogoTextStyle}>
+                  <p>Google Developer Groups on Campus</p>
+                  <p>Seoultech University</p>
+                </div>
+              </div>
+              <p css={footerCopyrightStyle}>© 2026 Seoultech GDGoC. All rights reserved.</p>
+            </div>
+            <div css={footerLinksStyle}>
+              <div css={footerLinkRowStyle}>
+                <a 
+                  href="https://www.instagram.com/gdgoc_seoultech?igsh=eTE2YXRhNmw4cDZp" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  css={footerLinkStyle}
+                >
+                  <p>Instagram</p>
+                </a>
+                <a 
+                  href="https://github.com/GDGOC-SeoulTech" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  css={footerLinkStyle}
+                >
+                  <p>Github</p>
+                </a>
+              </div>
+              <div css={footerLinkRowStyle}>
+                <div css={footerLinkStyle} onClick={() => navigate("/home")}>
+                  <p>About us</p>
+                </div>
+                <div css={footerLinkStyle} onClick={() => navigate("/members")}>
+                  <p>Member</p>
+                </div>
+                <div css={footerLinkStyle} onClick={() => navigate("/projects")}>
+                  <p>Project</p>
+                </div>
+                <div css={footerLinkStyle} onClick={() => navigate("/mypage")}>
+                  <p>My page</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* 플로팅 모두 지우기 버튼 */}
+      {isStackEditMode && !showClearAllModal && (
+        <div css={floatingButtonContainerStyle}>
+          <button css={floatingButtonStyle} onClick={() => setShowClearAllModal(true)}>
+            모두 지우기
+          </button>
+        </div>
+      )}
+
+      {/* 초기화 확인 모달 */}
+      <AnimatePresence>
+        {showClearAllModal && (
+          <motion.div
+            css={modalOverlayStyle}
+            onClick={() => setShowClearAllModal(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <motion.div
+              css={modalStyle}
+              onClick={(e) => e.stopPropagation()}
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+            >
+              <div css={modalHeaderStyle}>
+                <div css={modalLogoStyle}>
+                  <div css={logoPart1Style} />
+                  <div css={logoPart2Style} />
+                  <div css={logoPart3Style} />
+                  <div css={logoPart4Style} />
+                </div>
+                <h2 css={modalTitleStyle}>GDGoC 회원정보 초기화</h2>
+              </div>
+              <div css={modalMessageContainerStyle}>
+                <div css={topErrorIconStyle}>
+                  <img src={imgErrorOutline} alt="" />
+                </div>
+                <div css={modalMessageStyle}>
+                  <p>내 회원정보를 초기화하시겠어요?</p>
+                  <p className="warning">회원정보를 다시 복구할 수 없습니다.</p>
+                </div>
+              </div>
+              <div css={modalButtonsStyle}>
+                <button css={modalCancelButtonStyle} onClick={() => setShowClearAllModal(false)} type="button">
+                  그만두기
+                </button>
+                <button 
+                  css={modalConfirmButtonStyle} 
+                  onClick={async () => {
+                    if (!accessToken) return;
+                    try {
+                      await updateUserProfile(accessToken, { techStacks: [] });
+                      const updated = await getCurrentUser(accessToken);
+                      if (updated) {
+                        setUserInfo(updated);
+                      }
+                    } catch (err) {
+                      console.error("Failed to clear stacks:", err);
+                      alert("초기화에 실패했습니다.");
+                    }
+                    setIsStackEditMode(false);
+                    setShowClearAllModal(false);
+                  }} 
+                  type="button"
+                >
+                  삭제하기
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 수정 모달 */}
+      <AnimatePresence>
+        {editingItem.type && (
+          <motion.div
+            css={modalOverlayStyle}
+            onClick={() => setEditingItem({ type: null })}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <motion.div
+              css={modalStyle}
+              onClick={(e) => e.stopPropagation()}
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+            >
+              {editingItem.type === 'bio' && (
+                <>
+                  <h2 css={modalTitleStyle}>소개 수정</h2>
+                  <div css={editModalFormStyle}>
+                    <label css={editModalLabelStyle}>소개</label>
+                    <textarea
+                      css={editModalTextareaStyle}
+                      value={editBio}
+                      onChange={(e) => setEditBio(e.target.value)}
+                      placeholder="자기소개를 입력하세요"
+                      rows={5}
+                    />
+                  </div>
+                  <div css={modalButtonsStyle}>
+                    <button css={modalCancelButtonStyle} onClick={() => setEditingItem({ type: null })} type="button">
+                      취소
+                    </button>
+                    <button css={modalConfirmButtonStyle} onClick={handleUpdateProfile} type="button">
+                      저장
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {editingItem.type === 'profileImage' && (
+                <>
+                  <h2 css={modalTitleStyle}>프로필 이미지 수정</h2>
+                  <div css={editModalFormStyle}>
+                    <label css={editModalLabelStyle}>이미지 URL</label>
+                    <input
+                      css={editModalInputStyle}
+                      type="text"
+                      value={editProfileImageUrl}
+                      onChange={(e) => setEditProfileImageUrl(e.target.value)}
+                      placeholder="이미지 URL을 입력하세요"
+                    />
+                  </div>
+                  <div css={modalButtonsStyle}>
+                    <button css={modalCancelButtonStyle} onClick={() => setEditingItem({ type: null })} type="button">
+                      취소
+                    </button>
+                    <button css={modalConfirmButtonStyle} onClick={handleUpdateProfile} type="button">
+                      저장
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {editingItem.type === 'snsLinks' && (
+                <>
+                  <h2 css={modalTitleStyle}>SNS 링크 수정</h2>
+                  <div css={editModalFormStyle}>
+                    <label css={editModalLabelStyle}>SNS 링크</label>
+                    <div css={editModalSnsInputContainerStyle}>
+                      {editSnsLinks.map((link, idx) => (
+                        <div key={idx} css={editModalSnsInputRowStyle}>
+                          <input
+                            css={editModalInputStyle}
+                            type="text"
+                            value={link}
+                            onChange={(e) => {
+                              const newLinks = [...editSnsLinks];
+                              newLinks[idx] = e.target.value;
+                              setEditSnsLinks(newLinks);
+                            }}
+                            placeholder="SNS 링크를 입력하세요"
+                          />
+                          <button
+                            css={editModalRemoveButtonStyle}
+                            onClick={() => {
+                              const newLinks = editSnsLinks.filter((_, i) => i !== idx);
+                              setEditSnsLinks(newLinks);
+                            }}
+                            type="button"
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        css={editModalAddButtonStyle}
+                        onClick={() => setEditSnsLinks([...editSnsLinks, ""])}
+                        type="button"
+                      >
+                        + 링크 추가
+                      </button>
+                    </div>
+                  </div>
+                  <div css={modalButtonsStyle}>
+                    <button css={modalCancelButtonStyle} onClick={() => setEditingItem({ type: null })} type="button">
+                      취소
+                    </button>
+                    <button css={modalConfirmButtonStyle} onClick={handleUpdateProfile} type="button">
+                      저장
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {editingItem.type === 'stack' && editingItem.index !== undefined && (
+                <>
+                  <h2 css={modalTitleStyle}>스택 수정</h2>
+                  <div css={editModalFormStyle}>
+                    <label css={editModalLabelStyle}>스택 이름</label>
+                    <input
+                      css={editModalInputStyle}
+                      type="text"
+                      value={editStackName}
+                      onChange={(e) => setEditStackName(e.target.value)}
+                      placeholder="스택 이름을 입력하세요"
+                    />
+                    <label css={editModalLabelStyle}>퍼센트</label>
+                    <div css={editModalStackRowStyle}>
+                      <input
+                        css={editModalPercentInputStyle}
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={editStackPercent}
+                        onChange={(e) => setEditStackPercent(parseInt(e.target.value) || 0)}
+                        placeholder="0"
+                      />
+                      <span>%</span>
+                    </div>
+                  </div>
+                  <div css={modalButtonsStyle}>
+                    <button css={modalCancelButtonStyle} onClick={() => setEditingItem({ type: null })} type="button">
+                      취소
+                    </button>
+                    <button css={modalConfirmButtonStyle} onClick={handleUpdateProfile} type="button">
+                      저장
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

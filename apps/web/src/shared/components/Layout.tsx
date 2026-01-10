@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/app/auth/auth.store";
 import { clearAuth } from "@/app/auth/auth.store";
 import { logout } from "@/app/auth/auth.api";
+import { env } from "@/shared/config/env";
 
 // Figma에서 가져온 이미지 URL
 const imgProfile = "https://www.figma.com/api/mcp/asset/44eb4efe-36a9-49d7-8920-a04799c25f47";
@@ -225,7 +226,7 @@ const profileButtonTextStyle = css`
   font-family: "Pretendard Variable", sans-serif;
   font-size: 14px;
   line-height: 1.4;
-  color: #6e6e6e;
+  color: #ffffff;
   margin: 0;
   padding: 0;
   white-space: nowrap;
@@ -274,7 +275,7 @@ export function Layout() {
   // 현재 경로에 따라 활성 링크 결정
   const getActivePath = () => {
     if (currentPath === "/home" || currentPath === "/home-authenticated") {
-      return "about";
+      return "home";
     }
     if (currentPath.startsWith("/members")) {
       return "members";
@@ -285,7 +286,7 @@ export function Layout() {
     if (currentPath.startsWith("/mypage")) {
       return "mypage";
     }
-    return "about"; // 기본값
+    return "home"; // 기본값
   };
 
   const activePath = getActivePath();
@@ -293,7 +294,7 @@ export function Layout() {
   // 실제 링크의 중심축을 기준으로 활성 박스 위치 계산
   useEffect(() => {
     const updateActiveBoxPosition = () => {
-      const activeIndex = activePath === "about" ? 0 : activePath === "members" ? 1 : activePath === "projects" ? 2 : 3;
+      const activeIndex = activePath === "home" ? 0 : activePath === "members" ? 1 : activePath === "projects" ? 2 : 3;
       const activeLink = linkRefs.current[activeIndex];
       const bar = barRef.current;
       
@@ -361,7 +362,7 @@ export function Layout() {
   const handleLogin = () => {
     setIsProfileExpanded(false);
     // 구글 로그인 페이지로 리다이렉트
-    const oauthUrl = import.meta.env.VITE_OAUTH_START_URL || "https://gdgoc.mooo.com/oauth2/authorization/google";
+    const oauthUrl = env.OAUTH_START_URL;
     window.location.href = oauthUrl;
   };
 
@@ -395,7 +396,7 @@ export function Layout() {
             {/* 링크들 (활성 박스 위에 배치) */}
             <Link 
               to="/home" 
-              css={gnbLinkStyle(activePath === "about")}
+              css={gnbLinkStyle(activePath === "home")}
               ref={(el) => { linkRefs.current[0] = el; }}
             >
               <p>About us</p>
