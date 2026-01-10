@@ -15,7 +15,7 @@ export async function http<T>(
   const body = opts?.body ? JSON.stringify(opts.body) : undefined;
   
   // 디버깅용 로깅
-  if (opts?.method === "POST" && opts?.body) {
+  if ((opts?.method === "POST" || opts?.method === "PATCH" || opts?.method === "PUT") && opts?.body) {
     console.log("=== HTTP Request ===");
     console.log("URL:", url);
     console.log("Method:", opts.method);

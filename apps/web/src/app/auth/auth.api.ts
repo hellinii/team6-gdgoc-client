@@ -75,3 +75,27 @@ export async function isOnboardingCompleted(token: string | null): Promise<boole
   // 사용자 정보가 있고, 필수 필드(name, studentId 등)가 있으면 가입 완료로 간주
   return userInfo !== null && Boolean(userInfo.name && userInfo.studentId);
 }
+
+/**
+ * 사용자 프로필 업데이트
+ */
+export async function updateUserProfile(
+  token: string | null,
+  data: {
+    bio?: string;
+    profileImageUrl?: string;
+    techStacks?: string[];
+    snsLinks?: string[];
+  }
+): Promise<UserInfo> {
+  if (!token) {
+    throw new Error("인증 토큰이 필요합니다.");
+  }
+
+  return http<UserInfo>("/api/v1/users/me", {
+    method: "PATCH",
+    body: data,
+    token,
+    credentials: "include"
+  });
+}
