@@ -24,13 +24,32 @@ export function clearAuth() {
   write({ accessToken: null, role: null });
 }
 
+// 이전 상태를 캐싱하여 무한 루프 방지
+let cachedState: AuthState | null = null;
+let cachedStateString: string | null = null;
+
 export function useAuth() {
   const state = useSyncExternalStore(
     (cb) => {
       window.addEventListener("storage", cb);
       return () => window.removeEventListener("storage", cb);
     },
-    () => (typeof window === "undefined" ? { accessToken: null, role: null } : read())
+    () => {
+      if (typeof window === "undefined") {
+        return { accessToken: null, role: null };
+      }
+      const currentState = read();
+      const currentStateString = JSON.stringify(currentState);
+      
+      // 상태가 실제로 변경되었는지 확인
+      if (cachedStateString === currentStateString && cachedState) {
+        return cachedState;
+      }
+      
+      cachedState = currentState;
+      cachedStateString = currentStateString;
+      return currentState;
+    }
   );
 
   return useMemo(
@@ -39,6 +58,6 @@ export function useAuth() {
       role: state.role,
       isAuthenticated: Boolean(state.accessToken)
     }),
-    [state]
+    [state.accessToken, state.role]
   );
 }
